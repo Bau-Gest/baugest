@@ -9,7 +9,7 @@
    - <Racine>/BauGest – fournisseurs (ne pas supprimer).json (kind='suppliers') : {v:1, list:[fournisseurs], items:[{k, t, u, n, m}]}
      fournisseur {id, name, addr, contact, tel, mail, mails:[{l, m}] (2 adresses en plus), note, fav, m, del?} ; article = désignation déjà commandée (k = clé sans accents, u = dernière unité, n = nb d'utilisations)
      tpl = {t, m} : modèle du texte du mail de commande (commun à tous les chantiers, champs {commande}, {chantier}…)
-   Commande : {v:1, uid, siteId, n, no, sup, supSnap, st, created, m, dlv:{date, time, place, fore, tel, unload}, bill:{addr, ref} (facturation), to:[mails cochés], note, by, lines:[{id, t, q, u}], sentAt, pdfAt, mailAt}
+   Commande : {v:1, uid, siteId, n, no, sup, supSnap, st, created, m, dlv:{date, time, place, fore, tel, unload, pick (enlèvement par nos soins au dépôt)}, noConf (pas de confirmation demandée au fournisseur), bill:{addr, ref} (facturation), to:[mails cochés], note, by, lines:[{id, t, q, u}], sentAt, pdfAt, mailAt}
    Envoi par Outlook : PC = brouillon .eml (X-Unsent) téléchargé, ouvert par Outlook (destinataires, objet, texte, PDF joint) ;
    tablette = Partager → Outlook (PDF, objet, texte), adresses copiées dans le presse-papiers (Android ne transmet pas le destinataire).
    ===================================================================== */
@@ -231,7 +231,7 @@ function norm(o){
   const d = o.dlv || {};
   return {v:1, uid:o.uid || uid(), siteId:o.siteId || U.siteId, n:+o.n || 1, no:o.no || '', sup:o.sup || null, supSnap:o.supSnap || null, st:ST[o.st] ? o.st : 'b',
     created:o.created || Date.now(), m:o.m || Date.now(),
-    dlv:{date:d.date || '', time:d.time || '', place:d.place || '', fore:d.fore != null ? d.fore : (d.contact || ''), tel:d.tel || '', unload:d.unload || ''},
+    dlv:{date:d.date || '', time:d.time || '', place:d.place || '', fore:d.fore != null ? d.fore : (d.contact || ''), tel:d.tel || '', unload:d.unload || '', pick:!!d.pick}, noConf:!!o.noConf,
     bill:o.bill ? {addr:o.bill.addr || '', ref:o.bill.ref || ''} : null, to:Array.isArray(o.to) ? o.to.filter(Boolean) : null,
     note:o.note || '', by:o.by || '', mailAt:o.mailAt || null,
     lines:(o.lines || []).map(l => ({id:l.id || uid(), t:l.t || '', q:l.q == null ? null : +l.q, u:l.u || ''})),
@@ -426,11 +426,13 @@ function renderEdit(){
         <div class="bc-fld"><label>Commandé par</label><input data-k="by" value="${esc(o.by)}" placeholder="Nom, fonction"></div></div></div>
     <div>
       <div class="bc-card"><h3>Fournisseur</h3><div id="bcSup">${supBlock()}</div></div>
-      <div class="bc-card"><h3>${I.truck}Livraison</h3>
-        <div class="bc-fld"><label>Adresse de livraison (adresse du chantier)</label><input data-d="place" value="${esc(d.place)}" placeholder="Adresse du chantier"></div>
-        <div class="bc-row"><div class="bc-fld"><label>Date</label><input type="date" data-d="date" value="${esc(d.date)}"></div><div class="bc-fld"><label>Heure</label><input type="time" data-d="time" value="${esc(d.time)}"></div></div>
-        <div class="bc-row"><div class="bc-fld"><label>Contremaître</label><input data-d="fore" value="${esc(d.fore)}" placeholder="Nom"></div><div class="bc-fld"><label>Téléphone</label><input type="tel" data-d="tel" value="${esc(d.tel)}" placeholder="079 …"></div></div>
-        <div class="bc-fld"><label>Déchargement</label><select data-d="unload">${UNLOAD.map(x => `<option value="${esc(x)}" ${x === d.unload ? 'selected' : ''}>${esc(x || '—')}</option>`).join('')}</select></div></div>
+      <div class="bc-card"><h3>${I.truck}${d.pick ? 'Enlèvement au dépôt' : 'Livraison'}</h3>
+        <label class="bc-to"><input type="checkbox" data-ck="pick" ${d.pick ? 'checked' : ''}><span><b>À venir chercher par nous</b> · enlèvement par nos soins au dépôt du fournisseur</span></label>
+        <label class="bc-to" style="margin-bottom:8px"><input type="checkbox" data-ck="noConf" ${o.noConf ? 'checked' : ''}><span><b>Pas de confirmation demandée</b> · ni de la commande, ni ${d.pick ? 'de la date' : 'de la livraison'}</span></label>
+        ${d.pick ? '' : `<div class="bc-fld"><label>Adresse de livraison (adresse du chantier)</label><input data-d="place" value="${esc(d.place)}" placeholder="Adresse du chantier"></div>`}
+        <div class="bc-row"><div class="bc-fld"><label>${d.pick ? 'Date d’enlèvement' : 'Date'}</label><input type="date" data-d="date" value="${esc(d.date)}"></div><div class="bc-fld"><label>Heure</label><input type="time" data-d="time" value="${esc(d.time)}"></div></div>
+        <div class="bc-row"><div class="bc-fld"><label>${d.pick ? 'Vient chercher' : 'Contremaître'}</label><input data-d="fore" value="${esc(d.fore)}" placeholder="Nom"></div><div class="bc-fld"><label>Téléphone</label><input type="tel" data-d="tel" value="${esc(d.tel)}" placeholder="079 …"></div></div>
+        ${d.pick ? '' : `<div class="bc-fld"><label>Déchargement</label><select data-d="unload">${UNLOAD.map(x => `<option value="${esc(x)}" ${x === d.unload ? 'selected' : ''}>${esc(x || '—')}</option>`).join('')}</select></div>`}</div>
       <div class="bc-card"><h3>Facturation</h3>
         <div class="bc-fld"><label>Adresse de facturation${s && !s.bill ? ' (adresse de notre entreprise : pas d’adresse dans la fiche du chantier)' : ''}</label><textarea rows="3" data-b="addr">${esc(o.bill ? o.bill.addr : '')}</textarea></div>
         <div class="bc-fld"><label>Référence de facturation</label><input data-b="ref" value="${esc(o.bill ? o.bill.ref : '')}"></div></div></div></div></div>`;
@@ -541,6 +543,7 @@ function onInput(e){
   if (!r || U.view !== 'edit') return;
   if (k === 'note' || k === 'by') { r.o[k] = t.value; if (k === 'by') pref('cmdBy', t.value); touch(r); return; }
   if (t.dataset.b) { r.o.bill = r.o.bill || billDef(r.siteId); r.o.bill[t.dataset.b] = t.value; touch(r); return; }
+  if (t.dataset.ck) return;
   if (t.dataset.d) { r.o.dlv[t.dataset.d] = t.value; touch(r); return; }
   const f = t.dataset.f, l = lineOf(t);
   if (!f || !l) return;
@@ -562,6 +565,8 @@ async function onChange(e){
     touch(r); U.els.list.querySelector('#bcSup').innerHTML = supBlock(); return;
   }
   if (t.dataset.d === 'unload') { r.o.dlv.unload = t.value; touch(r); return; }
+  if (t.dataset.ck === 'pick') { r.o.dlv.pick = t.checked; touch(r); renderEdit(); return; }
+  if (t.dataset.ck === 'noConf') { r.o.noConf = t.checked; touch(r); renderEdit(); return; }
   if (t.dataset.to != null) {
     const all = mailsOf(r.o.supSnap).map(x => x.m), on = new Set([...U.els.list.querySelectorAll('[data-to]')].filter(x => x.checked).map(x => x.dataset.to));
     r.o.to = all.filter(m => on.has(m)); if (r.o.sup) pref('cmdTo.' + r.o.sup, JSON.stringify(r.o.to)); touch(r); return;
@@ -612,9 +617,9 @@ async function makePdf(o){
   const sn = o.supSnap || {}, d = o.dlv, bw = (W - 2 * M - 14) / 2;
   const box1 = [sn.name || '—', ...(sn.addr ? wrap(sn.addr, F, 9.5, bw - 16) : []), [sn.contact, sn.tel].filter(Boolean).join(' · '), sn.mail || ''].filter(Boolean);
   const when = d.date ? (wdName(d.date).replace(/^./, c => c.toUpperCase()) + ' ' + chDate(d.date) + (d.time ? ' · ' + d.time : '')) : 'Date à convenir';
-  const box2 = [when, ...(d.place ? wrap(d.place, F, 9.5, bw - 16) : ['Adresse : chantier ' + s.label]), d.fore || d.tel ? 'Contremaître : ' + [d.fore, d.tel].filter(Boolean).join(' · ') : '', d.unload ? 'Déchargement : ' + d.unload : ''].filter(Boolean);
+  const box2 = d.pick ? ['Matériel enlevé par nos soins à votre dépôt', when, d.fore || d.tel ? 'Vient chercher : ' + [d.fore, d.tel].filter(Boolean).join(' · ') : ''].filter(Boolean) : [when, ...(d.place ? wrap(d.place, F, 9.5, bw - 16) : ['Adresse : chantier ' + s.label]), d.fore || d.tel ? 'Contremaître : ' + [d.fore, d.tel].filter(Boolean).join(' · ') : '', d.unload ? 'Déchargement : ' + d.unload : ''].filter(Boolean);
   const bh = 26 + Math.max(box1.length, box2.length) * 12.5;
-  [[box1, 'FOURNISSEUR', M], [box2, 'LIVRAISON SUR LE CHANTIER', M + bw + 14]].forEach(([ls, tt, x]) => {
+  [[box1, 'FOURNISSEUR', M], [box2, d.pick ? 'ENLÈVEMENT PAR NOS SOINS' : 'LIVRAISON SUR LE CHANTIER', M + bw + 14]].forEach(([ls, tt, x]) => {
     pg.drawRectangle({x, y:y - bh, width:bw, height:bh, borderColor:LN, borderWidth:.8});
     T(tt, x + 8, y - 13, {s:7.5, b:1, c:G}); ls.forEach((l, i) => T(l, x + 8, y - 27 - i * 12.5, {s:9.5, b:i === 0}));
   });
@@ -640,9 +645,10 @@ async function makePdf(o){
   if (y - (nlr.length * 12 + 110) < M + 20) newPage();
   y -= 10;
   if (nlr.length) { T('Remarques :', M, y, {s:9.5, b:1}); nlr.forEach((t, i) => T(t, M + 66, y - i * 12, {s:9.5})); y -= nlr.length * 12 + 6; }
-  T('Merci de confirmer la commande et le délai de livraison par retour de mail.', M, y, {s:9.5}); y -= 52;
-  pg.drawLine({start:{x:M, y}, end:{x:M + bw, y}, thickness:.7, color:G}); pg.drawLine({start:{x:M + bw + 14, y}, end:{x:W - M, y}, thickness:.7, color:G});
-  T('Commandé par' + (o.by ? ' : ' + o.by : ''), M, y - 11, {s:8.5, c:G}); T('Confirmation du fournisseur (date, signature)', M + bw + 14, y - 11, {s:8.5, c:G});
+  T(o.noConf ? (d.pick ? 'Merci de préparer le matériel pour la date indiquée.' : 'Merci de livrer à la date indiquée.')
+    : d.pick ? 'Merci de confirmer la commande et la date d’enlèvement par retour de mail.' : 'Merci de confirmer la commande et le délai de livraison par retour de mail.', M, y, {s:9.5}); y -= 52;
+  pg.drawLine({start:{x:M, y}, end:{x:M + bw, y}, thickness:.7, color:G}); if (!o.noConf) pg.drawLine({start:{x:M + bw + 14, y}, end:{x:W - M, y}, thickness:.7, color:G});
+  T('Commandé par' + (o.by ? ' : ' + o.by : ''), M, y - 11, {s:8.5, c:G}); if (!o.noConf) T('Confirmation du fournisseur (date, signature)', M + bw + 14, y - 11, {s:8.5, c:G});
   /* pied de page (jamais « BauGest ») */
   const today = new Date().toLocaleDateString('fr-CH');
   pages.forEach((p, i) => { const t = winAnsi(`${o.no} · Établi le ${today} · page ${i + 1} / ${pages.length}`); p.drawText(t, {x:W - M - F.widthOfTextAtSize(t, 7.5), y:24, size:7.5, font:F, color:G}); });
@@ -707,13 +713,15 @@ const subjectOf = o => { const s = site(o.siteId) || {}; return `Commande ${o.no
 function bodyOf(o){
   const s = site(o.siteId) || {}, d = o.dlv, b = o.bill || billDef(o.siteId), co = (H.comp && H.comp(o.siteId)) || {};
   const V = {commande:o.no, chantier:[s.number, s.name].filter(Boolean).join(' ') || s.label || '', fournisseur:(o.supSnap && o.supSnap.name) || '',
-    livraison:d.date ? (wdName(d.date) + ' ' + chDate(d.date) + (d.time ? ' à ' + d.time : '')) : 'date à convenir', adresse:d.place || '',
-    contremaitre:[d.fore, d.tel].filter(Boolean).join(', '), dechargement:d.unload || '', remarques:String(o.note || '').replace(/\s*\n\s*/g, ' ').trim(),
+    livraison:(d.pick ? 'enlèvement par nos soins à votre dépôt, ' : '') + (d.date ? (wdName(d.date) + ' ' + chDate(d.date) + (d.time ? ' à ' + d.time : '')) : 'date à convenir'), adresse:d.pick ? '' : d.place || '',
+    contremaitre:[d.fore, d.tel].filter(Boolean).join(', '), dechargement:d.pick ? '' : d.unload || '', remarques:String(o.note || '').replace(/\s*\n\s*/g, ' ').trim(),
     facturation:String(b.addr || '').split('\n').map(x => x.trim()).filter(Boolean).join(', '), reference:b.ref || '', signature:o.by || co.name || ''};
   const tpl = (MEM.tpl && MEM.tpl.t) || DEF_TPL, out = [];
   for (const line of tpl.replace(/\r/g, '').split('\n')) {
     const keys = [...line.matchAll(/\{(\w+)\}/g)].map(m => m[1]).filter(k => k in V);
     if (keys.length && keys.every(k => !V[k])) continue;   /* ligne sans valeur (pas de déchargement, pas de remarque…) → retirée */
+    if (o.noConf && !keys.length && /\bconfirmer\b/i.test(line)) continue;   /* « Pas de confirmation demandée » → phrase « Merci de nous confirmer… » retirée */
+    if (d.pick && !keys.length && /d[ée]lai de livraison/i.test(line)) { out.push(line.replace(/le d[ée]lai de livraison/i, 'la date d’enlèvement')); continue; }
     out.push(line.replace(/\{(\w+)\}/g, (m, k) => k in V ? V[k] : m));
   }
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
